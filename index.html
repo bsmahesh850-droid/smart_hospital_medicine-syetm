@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ward Medicine Desk</title>
+<meta name="claude:search" content="A demo of a smart hospital room medicine system. Admit patients to rooms, order medicines, give them in priority order, and watch stock and history update. It mirrors a C data structures project.">
+<style>
+:root{color-scheme:light;--bg:#eef3f4;--card:#fff;--ink:#12303a;--line:#b9cbd0;--teal:#0b6e75;--on:#fff;--red:#b3261e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1e23;--card:#172b32;--ink:#e4f0f2;--line:#35525b;--teal:#5cc5cb;--on:#08262a;--red:#ff8a80}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1e23;--card:#172b32;--ink:#e4f0f2;--line:#35525b;--teal:#5cc5cb;--on:#08262a;--red:#ff8a80}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:16px}h1{margin:0}h2{font-size:1.05rem;margin:24px 0 8px}
+.g{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.door{background:var(--card);border:2px solid var(--line);border-top:10px solid var(--line);border-radius:6px;padding:10px;min-height:80px}
+.door.on{border-color:var(--teal)}
+input,select,button{font:inherit;width:100%;padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{background:var(--teal);color:var(--on);border:0;cursor:pointer}
+li{margin:4px 0}.e{color:var(--red);font-weight:700}#msg{min-height:24px;font-weight:600}
+</style></head><body><main>
+<h1>Ward Medicine Desk</h1>
+<p>Demo of the Smart Hospital Room Medicine System. This page repeats the logic of the C program in the browser.</p>
+<div class="g" id="rooms"></div>
+<p id="msg" role="status"></p>
+<h2>Patient</h2>
+<div class="g"><select id="room" aria-label="Room"></select><input id="name" placeholder="Patient name" maxlength="29"><button id="admit">Admit</button><button id="out">Discharge</button></div>
+<h2>Medicine order for the selected room</h2>
+<div class="g"><select id="med" aria-label="Medicine"></select><input id="qty" type="number" min="1" value="1" aria-label="Quantity"><input id="time" type="time" value="09:00" aria-label="Time"><select id="pri" aria-label="Priority"><option value="2">Normal</option><option value="1">Emergency</option></select><button id="add">Add order</button></div>
+<h2>Pending (priority queue)</h2><ol id="queue"></ol><div class="g"><button id="give">Give next medicine</button></div>
+<h2>Given, latest first (stack)</h2><ul id="hist"></ul>
+</main><script>
+const $=i=>document.getElementById(i);
+const rooms=Array(5).fill(null);
+const meds=[["Paracetamol",20],["Amoxicillin",15],["Insulin",5],["ORS",10]].map(([n,s])=>({n,s}));
+let queue=[],hist=[];
+rooms.forEach((_,i)=>$("room").add(new Option("Room "+(i+1),i)));
+function item(o){const li=document.createElement("li");li.textContent=`Room ${o.r+1} | ${rooms[o.r]} | ${meds[o.m].n} x${o.q} | ${o.t} `;if(o.p==1){const b=document.createElement("span");b.className="e";b.textContent="Emergency";li.append(b)}return li}
+function draw(){
+ $("rooms").replaceChildren(...rooms.map((n,i)=>{const d=document.createElement("div");d.className="door"+(n?" on":"");d.textContent=`Room ${i+1}: ${n||"Empty"}`;return d}));
+ const k=$("med").selectedIndex;$("med").replaceChildren(...meds.map((m,i)=>new Option(`${m.n} (${m.s} left)`,i)));$("med").selectedIndex=Math.max(k,0);
+ for(const[id,a]of[["queue",queue],["hist",hist]]){$(id).replaceChildren(...a.map(item));if(!a.length)$(id).textContent="Nothing yet."}
+}
+const say=t=>{$("msg").textContent=t;draw()};
+const r=()=>+$("room").value;
+$("admit").onclick=()=>{const n=$("name").value.trim();if(rooms[r()])return say("Room is occupied.");if(!n)return say("Type the patient name.");rooms[r()]=n;$("name").value="";say("Admitted "+n+".")};
+$("add").onclick=()=>{const i=r(),m=+$("med").value,q=+$("qty").value,t=$("time").value,p=+$("pri").value;
+ if(!rooms[i])return say("Room is empty. Admit a patient first.");
+ if(!Number.isInteger(q)||q<1||!t)return say("Enter a whole quantity and a time.");
+ if(q>meds[m].s)return say("Not enough stock.");
+ meds[m].s-=q;let k=queue.findIndex(o=>o.p>p||(o.p==p&&o.t>t));if(k<0)k=queue.length;queue.splice(k,0,{r:i,m,q,t,p});say("Order added.")};
+$("give").onclick=()=>{if(!queue.length)return say("No pending medicines.");const o=queue.shift();hist.unshift(o);say(`Given ${meds[o.m].n} to ${rooms[o.r]}.`)};
+$("out").onclick=()=>{const i=r();if(!rooms[i])return say("Room is empty.");queue.filter(o=>o.r==i).forEach(o=>meds[o.m].s+=o.q);queue=queue.filter(o=>o.r!=i);hist=hist.filter(o=>o.r!=i);const n=rooms[i];rooms[i]=null;say("Discharged "+n+".")};
+draw();
+</script></body></html>
